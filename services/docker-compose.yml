@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # Products Service
+  products-service:
+    build: ./products
+    container_name: products-service
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - PORT=3001
+      - DB_PATH=/app/data/database.sqlite
+    volumes:
+      - products_data:/app/data
+    networks:
+      - lightfactory-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Orders Service
+  orders-service:
+    build: ./orders
+    container_name: orders-service
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=development
+      - PORT=3002
+      - PRODUCTS_SERVICE_URL=http://products-service:3001
+      - DB_PATH=/app/data/database.sqlite
+    volumes:
+      - orders_data:/app/data
+    networks:
+      - lightfactory-net
+    depends_on:
+      products-service:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+# Общая сеть
+networks:
+  lightfactory-net:
+    driver: bridge
+
+# Тома для данных (SQLite БД)
+volumes:
+  products_data:
+    driver: local
+  orders_data:
+    driver: local
